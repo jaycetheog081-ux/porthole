@@ -1,0 +1,9 @@
+Package: com.idris.porthole
+Name: PortHole
+Version: 1.0.0
+Architecture: iphoneos-arm64
+Description: Adds a Home Screen button that spawns a black hole, pulls every app icon in, spits them back out, and disappears. One black hole at a time.
+Maintainer: Idris
+Author: Idris
+Section: Tweaks
+Depends: firmware (>= 15.0), mobilesubstrate

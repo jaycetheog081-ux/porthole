@@ -1,0 +1,60 @@
+name: deb
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build rootless deb
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          xcodebuild -version
+          brew install ldid dpkg xz || true
+          ldid -v 2>&1 | head -2 || true
+          dpkg-deb --version | head -1
+      - name: theos
+        run: |
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          rm -rf "$HOME/theos/sdks"
+          git clone --depth 1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
+      - name: build
+        run: |
+          export THEOS="$HOME/theos"
+          make package FINALPACKAGE=1
+          ls -lh packages/
+      - name: verify payload
+        run: |
+          DEB=$(ls packages/*.deb | head -1)
+          echo "deb: $DEB"
+          dpkg-deb -I "$DEB"
+          dpkg-deb -c "$DEB" | head -20
+          dpkg-deb -c "$DEB" | grep -q "DynamicLibraries/PortHole.dylib"
+          dpkg-deb -c "$DEB" | grep -q "DynamicLibraries/PortHole.plist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: porthole-deb
+          path: packages/*.deb
+          retention-days: 14
+      - name: publish release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: PortHole — latest rootless deb
+          body: |
+            PortHole rootless tweak for iOS 15–27. Tap the Home Screen black-hole button to suck in all app icons, spit them back out, and vanish. One at a time.
+          files: packages/*.deb
+          prerelease: false
+          make_latest: true
+          allowUpdates: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
